@@ -121,9 +121,9 @@ test('the band reads the fill at session start', async ($, on) => {
   expect(await bandText($)).toContain('15%')
 })
 
-test('a manual compact drops the old fill', async ($, on) => {
+test('a manual compact with no recorded size drops the old fill', async ($, on) => {
   engine(on)
-  usage(on, { window: 200_000 })
+  usage(on, { tokens: 170_000, window: 200_000, percent: 85 })
   on('session.compact', () => ({
     messages: [{ role: 'user', text: 'summary', toolUses: [] }],
   }))
@@ -136,6 +136,26 @@ test('a manual compact drops the old fill', async ($, on) => {
   await $.session.compact({ trigger: 'manual', messages: TRANSCRIPT })
 
   expect(await bandText($)).toBe('Context: no reading yet')
+})
+
+test('a manual compact shows the size after it, not the stale reading', async ($, on) => {
+  engine(on)
+  // The engine still answers with the last response's figure.
+  usage(on, { tokens: 170_000, window: 200_000, percent: 85 })
+  on('session.compact', () => ({
+    messages: [{ role: 'user', text: 'summary', toolUses: [] }],
+    tokensBefore: 170_000,
+    tokensAfter: 20_000,
+  }))
+
+  await $.session.measure({
+    context: { tokens: 170_000, window: 200_000, percent: 85 },
+    rateLimits: [],
+    changed: ['context'],
+  })
+  await $.session.compact({ trigger: 'manual', messages: TRANSCRIPT })
+
+  expect(await bandText($)).toBe('Context 10% · 20k / 200k tokens')
 })
 
 test('a skipped compact keeps the fill', async ($, on) => {

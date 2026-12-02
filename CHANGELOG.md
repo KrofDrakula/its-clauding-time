@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.1 — 2026-12-02
+
+- After `/compact`, the context band shows the size of the compacted
+  conversation. Before, it kept the old figure until the next response.
+  If the engine does not report the new size, the band reads
+  `Context: no reading yet`.
+
 ## 1.6.0 — 2026-11-26
 
 - The context band no longer draws a progress bar. The context figure reads

@@ -210,10 +210,24 @@ export const registerContextBand = (on: On) => {
 
   // A manual /compact is not a turn, so no measurement follows it.
   // `precompute` keeps nothing, and a subagent's compact is not this window.
+  // `$.session.usage()` still holds the last response's figure until the next
+  // response, so the new fill comes from the compact's own `tokensAfter`, or
+  // from nothing when the engine did not record it.
   on('session.compact', async ($, e, next) => {
     const result = await next(e)
     if (e.agentId === undefined && e.trigger !== 'precompute' && !('skip' in result)) {
-      await refresh($)
+      const { context, rateLimits } = await $.session.usage()
+      const { tokensAfter } = result
+      await update($, fill, () =>
+        tokensAfter === undefined
+          ? null
+          : {
+              tokens: tokensAfter,
+              window: context.window,
+              percent: Math.round((tokensAfter / context.window) * 100),
+            },
+      )
+      await update($, limits, () => toLimits(rateLimits))
       await update($, cache, () => null)
     }
     return result
